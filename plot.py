@@ -180,6 +180,11 @@ def main():
     source.add_argument("--rectangle", action="store_true", help="outline and two diagonals spanning --area")
     source.add_argument("--text", help="single-line text in Cyrillic or Latin capitals")
     source.add_argument("--text-file", type=Path, help="UTF-8 text, one line per row")
+    source.add_argument("--image", type=Path, help="dark strokes on a light or transparent background")
+    parser.add_argument("--threshold", type=int, help="image pixels darker than this value are ink (default: 160)")
+    parser.add_argument("--join-box", action="append", type=int, nargs=5, default=[],
+                        metavar=("LEFT", "TOP", "RIGHT", "BOTTOM", "STROKES"),
+                        help="join image strokes inside this pixel box until at most STROKES remain (repeatable)")
     parser.add_argument("--x", type=float, default=105, help="carriage X at top left, mm")
     parser.add_argument("--y", type=float, default=125, help="carriage Y at top left, mm")
     parser.add_argument("--area", type=float, nargs=2, metavar=("WIDTH", "LENGTH"),
@@ -207,6 +212,12 @@ def main():
         parser.error("--press-depth применяется с --y-touch")
     if args.rectangle and args.area is None:
         parser.error("для --rectangle нужна --area WIDTH LENGTH из PLOT_AREA")
+    if args.image and args.area is None:
+        parser.error("для --image нужна --area WIDTH LENGTH из PLOT_AREA")
+    if args.threshold is not None and (args.image is None or not 1 <= args.threshold <= 255):
+        parser.error("--threshold принимает число 1–255 и применяется с --image")
+    if args.join_box and args.image is None:
+        parser.error("--join-box применяется с --image")
     if args.area is not None:
         if not all(math.isfinite(size) and size > 0 for size in args.area):
             parser.error("ширина и длина рабочей области должны быть положительными конечными числами")
@@ -220,6 +231,10 @@ def main():
             strokes = test_strokes(args.x, args.y)
         elif args.rectangle:
             strokes = rectangle_strokes(limits)
+        elif args.image:
+            from plot_image import image_strokes
+
+            strokes = image_strokes(args.image, limits, threshold=args.threshold or 160, join_boxes=args.join_box)
         else:
             content = args.text_file.read_text(encoding="utf-8-sig") if args.text_file else args.text
             strokes = list(text_strokes(content, args.x, args.y, args.height))
@@ -230,6 +245,9 @@ def main():
         y_min, y_max = limits["Y"]
         if not all(x_min <= x <= x_max and y_min <= y <= y_max for x, y in points):
             raise ValueError(f"траектория каретки выходит за X {x_min:g}–{x_max:g} мм или Y {y_min:g}–{y_max:g} мм")
+        if args.image and not all(x_min <= round(x, 3) <= x_max and y_min <= round(y, 3) <= y_max
+                                  for x, y in points):
+            raise ValueError("после округления до 0,001 мм траектория выходит за рабочую область")
         height_at_y = None
         if args.y_touch is not None:
             height_at_y = writing_height(args.y_touch, args.press_depth)
