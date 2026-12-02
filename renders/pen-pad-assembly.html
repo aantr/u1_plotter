@@ -1,0 +1,67 @@
+<style>
+  #u1-pen-pad-assembly {
+    display: grid;
+    grid-template-columns: 154px minmax(0, 1fr);
+    grid-template-rows: 45px 42px 48px 35px 26px 32px 46px;
+    column-gap: var(--font-size-base);
+    align-items: center;
+    max-width: 420px;
+    margin: 0;
+    color: var(--foreground);
+    --edge: color-mix(in srgb, var(--foreground) 60%, var(--background));
+    --part: color-mix(in srgb, var(--foreground) 11%, var(--background));
+    --ring: color-mix(in srgb, var(--foreground) 20%, var(--background));
+    --rubber: var(--viz-series-1, var(--blue));
+    --tape: var(--viz-series-2, var(--orange));
+  }
+
+  #u1-pen-pad-assembly svg {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    display: block;
+    width: 100%;
+    height: 274px;
+  }
+
+  #u1-pen-pad-assembly .assembly-label { grid-column: 2; }
+  #u1-pen-pad-assembly .assembly-label span { display: block; }
+  #u1-pen-pad-assembly .assembly-part { fill: var(--part); stroke: var(--edge); }
+  #u1-pen-pad-assembly .assembly-ring { fill: var(--ring); stroke: var(--edge); }
+  #u1-pen-pad-assembly .assembly-rubber { fill: var(--rubber); }
+  #u1-pen-pad-assembly .assembly-tape { fill: var(--tape); }
+  #u1-pen-pad-assembly .assembly-leader { fill: none; stroke: var(--edge); }
+</style>
+
+<figure id="u1-pen-pad-assembly" aria-label="Разрез держателя при касании бумаги">
+  <svg role="img" aria-labelledby="u1-assembly-title u1-assembly-desc" width="154" height="274">
+    <title id="u1-assembly-title">Ручка с двумя резиновыми прокладками</title>
+    <desc id="u1-assembly-desc">Ручка скользит через неподвижную направляющую. Два кусочка резины симметрично стоят на нижнем кольце, с зазором до корпуса ручки. Скотч лежит под резиной. Верх резины касается направляющей. Наконечник касается листа, а верхнее кольцо немного приподнято.</desc>
+
+    <path class="assembly-part" d="M68 12H88V231L82 244H74L68 231Z" />
+    <path d="M74 244H82L79 251H77Z" fill="currentColor" />
+    <path d="M53 39V16M48 21L53 16L58 21" class="assembly-leader" />
+
+    <path class="assembly-ring" d="M48 56H68V78H48Z M88 56H108V78H88Z" />
+    <path class="assembly-leader" d="M43 78H48 M43 91H48 M45 78V91" />
+
+    <path class="assembly-part" d="M14 101H39V91H64V137H39V119H14Z M92 91H117V137H92Z" />
+
+    <path class="assembly-rubber" d="M49 137H62V179H49Z M94 137H107V179H94Z" />
+    <path class="assembly-tape" d="M49 179H62V183H49Z M94 179H107V183H94Z" />
+    <path class="assembly-ring" d="M46 183H68V218H46Z M88 183H110V218H88Z" />
+
+    <path class="assembly-part" d="M15 251H133V256H15Z" />
+
+    <path class="assembly-leader" d="M88 23H154 M108 66H154 M117 111H154 M107 152H154 M107 181H154 M110 210H154 M133 253H154" />
+    <path d="M107 152H154" fill="none" stroke="var(--rubber)" />
+    <path d="M107 181H154" fill="none" stroke="var(--tape)" />
+  </svg>
+
+  <div class="assembly-label">Ручка</div>
+  <div class="assembly-label">Верхнее кольцо<span class="text-small text-muted">Зазор 0,3–0,5 мм</span></div>
+  <div class="assembly-label">Неподвижная направляющая</div>
+  <div class="assembly-label">Резина × 2</div>
+  <div class="assembly-label">Скотч</div>
+  <div class="assembly-label">Нижнее кольцо</div>
+  <div class="assembly-label">Бумага</div>
+</figure>

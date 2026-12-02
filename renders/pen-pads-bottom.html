@@ -1,0 +1,40 @@
+<style>
+  #u1-pad-bottom {
+    display: grid;
+    grid-template-columns: 194px minmax(0, 1fr);
+    grid-template-rows: 46px 50px 45px 58px 21px;
+    column-gap: calc(var(--font-size-base) * .6);
+    align-items: center;
+    max-width: 440px;
+    margin: 0;
+    color: var(--foreground);
+    --u1-edge: color-mix(in srgb, var(--foreground) 60%, var(--background));
+    --u1-face: color-mix(in srgb, var(--foreground) 9%, var(--background));
+    --u1-pad: var(--viz-series-1, var(--blue));
+  }
+  #u1-pad-bottom svg { grid-column: 1; grid-row: 1 / -1; display: block; width: 100%; height: 220px; }
+  #u1-pad-bottom .u1-label { grid-column: 2; overflow-wrap: anywhere; }
+  #u1-pad-bottom .u1-label span { display: block; }
+  #u1-pad-bottom .u1-leader { fill: none; stroke: var(--u1-edge); }
+</style>
+
+<figure id="u1-pad-bottom" aria-label="Вид на держатель снизу вдоль оси ручки">
+  <svg width="194" height="220" role="img" aria-labelledby="u1-bottom-title u1-bottom-desc">
+    <title id="u1-bottom-title">Положение прокладок при взгляде снизу</title>
+    <desc id="u1-bottom-desc">Нижнее кольцо показано пунктиром, чтобы были видны две симметричные резиновые площадки на его дальней стороне. Площадки оставляют зазор до круглого корпуса ручки.</desc>
+    <g transform="translate(-4 15)">
+      <path d="M74 0H128V10A79 79 0 1 1 74 10Z" fill="var(--u1-face)" stroke="var(--u1-edge)" />
+      <circle cx="101" cy="85" r="44" fill="var(--background)" stroke="var(--u1-edge)" />
+      <circle cx="101" cy="85" r="39" fill="var(--u1-face)" stroke="var(--u1-edge)" />
+      <path d="M58 145A74 74 0 1 1 159 131H168V198H109V127A43 43 0 1 0 93 127V198H54V145Z" fill="none" stroke="var(--u1-edge)" stroke-dasharray="4 3" />
+      <path class="u1-leader" d="M130 8H198 M132 55L153 56H198 M168 155H198" />
+      <rect x="39" y="75" width="10" height="20" rx="1" fill="var(--u1-pad)" />
+      <rect x="153" y="75" width="10" height="20" rx="1" fill="var(--u1-pad)" />
+      <path d="M163 85L181 102H198" fill="none" stroke="var(--u1-pad)" />
+    </g>
+  </svg>
+  <div class="u1-label">Направляющая</div>
+  <div class="u1-label">Корпус ручки</div>
+  <div class="u1-label">Две прокладки<span class="text-small text-muted">Пример 1 × 2 мм</span></div>
+  <div class="u1-label">Нижнее кольцо<span class="text-small text-muted">Пунктиром</span></div>
+</figure>
