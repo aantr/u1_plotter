@@ -5,14 +5,19 @@ import argparse
 import math
 from pathlib import Path
 import re
+import sys
 
 from plot import writing_height, writing_limits
-from u1_send import check_point, parse_gcode
+from u1_send import NUMBER, check_point, parse_gcode
 
 
 AIR_HEADER = re.compile(
     r"^\s*;\s*Air test: (?:all Z positions are )?(\d+(?:\.\d+)?) mm above\b",
     re.IGNORECASE | re.MULTILINE,
+)
+PRESSURE_HEADER = re.compile(
+    rf"^; U1 pressure: Z_WRITE=({NUMBER}) Z_LIGHT=({NUMBER})[ \t]*$",
+    re.MULTILINE,
 )
 OVERSAMPLE = 2
 MAX_PIXELS = 80_000_000
@@ -22,6 +27,23 @@ def header_air_gap(source):
     header = "\n".join(source.splitlines()[:12])
     match = AIR_HEADER.search(header)
     return float(match[1]) if match else 0.0
+
+
+def writing_z_range(source, z_write, z_light):
+    header = "\n".join(source.splitlines()[:12])
+    match = PRESSURE_HEADER.search(header)
+    if match:
+        if z_write is None:
+            z_write = float(match[1])
+        if z_light is None:
+            z_light = float(match[2])
+    if z_write is None:
+        raise ValueError("в файле нет параметров нажима. Передай --z-write и --z-light из команды генерации")
+    if z_light is None:
+        z_light = z_write
+    if not (math.isfinite(z_write) and z_write <= z_light < math.inf):
+        raise ValueError("укажи конечные Z с --z-write ≤ --z-light")
+    return z_write, z_light
 
 
 def interpolate(first, last, fraction):
@@ -145,11 +167,11 @@ def main():
     parser.add_argument("--x", type=float, required=True, help="top-left X from PLOT_AREA")
     parser.add_argument("--y", type=float, required=True, help="top-left Y from PLOT_AREA")
     parser.add_argument("--area", type=float, nargs=2, required=True, metavar=("WIDTH", "LENGTH"))
-    z_mode = parser.add_mutually_exclusive_group(required=True)
+    z_mode = parser.add_mutually_exclusive_group()
     z_mode.add_argument("--z-write", "--z-down", type=float, help="Z at strongest contact")
     z_mode.add_argument("--y-touch", type=float, nargs=2, action="append", metavar=("Y", "Z"),
                         help="first paper contact at G-code Y and Z (specify twice)")
-    parser.add_argument("--z-light", type=float, help="Z at lightest contact (default: --z-write)")
+    parser.add_argument("--z-light", type=float, help="Z at lightest contact (default: header, then --z-write)")
     parser.add_argument("--press-depth", type=float, help="Z difference from contact to full pressure with --y-touch")
     parser.add_argument("--line-width", type=float, nargs=2, metavar=("THIN", "THICK"),
                         default=(.20, .65), help="line widths in mm (default: 0.20 0.65)")
@@ -174,6 +196,7 @@ def main():
         parser.error("--air-gap задаётся неотрицательным числом")
 
     try:
+        source = args.input.read_text(encoding="utf-8-sig")
         if args.y_touch:
             press_depth = args.press_depth
             if len(args.y_touch) != 2 or args.z_light is not None or press_depth is None or not 0 <= press_depth < math.inf:
@@ -187,17 +210,16 @@ def main():
             def contact_z(py):
                 return z0 + (py - y0) * slope
         else:
-            light_z = args.z_write if args.z_light is None else args.z_light
-            if args.press_depth is not None or not (math.isfinite(args.z_write) and args.z_write <= light_z < math.inf):
-                raise ValueError("укажи конечные Z с --z-write ≤ --z-light, --press-depth применяется с --y-touch")
-            press_depth = light_z - args.z_write
+            if args.press_depth is not None:
+                raise ValueError("--press-depth применяется с --y-touch")
+            z_write, light_z = writing_z_range(source, args.z_write, args.z_light)
+            press_depth = light_z - z_write
             if not math.isfinite(press_depth):
                 raise ValueError("диапазон Z должен быть конечным")
 
             def contact_z(_):
                 return light_z
 
-        source = args.input.read_text(encoding="utf-8-sig")
         moves, _ = parse_gcode(source, allow_xyz=True)
         air_gap = header_air_gap(source) if args.air_gap is None else args.air_gap
         segments = ink_moves(moves, contact_z, press_depth, args.line_width, air_gap)
@@ -206,6 +228,12 @@ def main():
         image.save(output, format="PNG", dpi=(args.dpi, args.dpi))
     except (OSError, ValueError) as error:
         parser.error(str(error))
+    if count == 0:
+        message = "Касаний пера не найдено."
+        if not args.y_touch:
+            message += (f" Использован порог Z_LIGHT={light_z:g} мм."
+                        " Для переменного нажима передай --z-light из команды генерации.")
+        print(message, file=sys.stderr)
     print(f"{output} | {image.width} × {image.height} px | движений с касанием {count}")
 
 

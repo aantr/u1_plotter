@@ -8,7 +8,7 @@ import sys
 
 from plot import writing_limits
 from u1_move_z import REQUEST_ERRORS, gcode_z, millimetres, send_script, wait_for_state, z_move_script
-from u1_send import AXES, check_point, printer_lock, printer_url
+from u1_send import AXES, check_point, machine_xy_limits, printer_lock, printer_url
 
 
 XY = "XY"
@@ -39,19 +39,7 @@ def writing_area(state, args, search_limits):
     corner = gcode_xy(state)
     start = {"X": round(corner["X"] + args.margin, 3), "Y": round(corner["Y"] - args.margin, 3)}
     area = writing_limits(start["X"], start["Y"], args.width, args.length)
-    machine = {axis: tuple(edge + state.origin[axis] for edge in area[axis]) for axis in XY}
-    for side in (0, 1):
-        check_point({axis: machine[axis][side] for axis in XY}, search_limits, "граница области письма")
-
-    # Keep decimal formatting and position-reporting noise from excluding the start.
-    output_limits = {
-        axis: (
-            max(search_limits[axis][0], math.floor((machine[axis][0] - 1e-8) * 1e6) / 1e6),
-            min(search_limits[axis][1], math.ceil((machine[axis][1] + 1e-8) * 1e6) / 1e6),
-        )
-        for axis in XY
-    }
-    return corner, start, output_limits
+    return corner, start, machine_xy_limits(area, state.origin, search_limits)
 
 
 def locate(url, args):

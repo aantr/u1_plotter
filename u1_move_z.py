@@ -8,10 +8,12 @@ import os
 import sys
 import time
 
-from u1_send import AXES, PrinterBusy, check_point, moonraker, printer_lock, printer_url, read_printer_state
+from plot import writing_limits
+from u1_send import AXES, PrinterBusy, check_point, machine_xy_limits, moonraker, printer_lock, printer_url, read_printer_state
 
 
 MAX_LIFT_FEED = 30  # mm/min, after applying the printer's speed override
+DEFAULT_Z_MAX = 30
 REQUEST_ERRORS = (OSError, ValueError, http.client.HTTPException)
 
 
@@ -89,6 +91,22 @@ def print_position(state):
     print(f"gcode Z: {gcode_z(state):.3f}")
 
 
+def plot_settings(state, area, working_z, z_max, tool):
+    lines = []
+    if area is not None:
+        xy = machine_xy_limits(area, state.origin, state.limits)
+        firmware_low, firmware_high = state.limits["Z"]
+        high = min(z_max, firmware_high)
+        low = max(firmware_low, math.floor(working_z * 1000) / 1000)
+        if not working_z < high:
+            raise ValueError(f"верхний машинный предел --z-max должен быть выше рабочего Z{working_z:.6f}")
+        xy_args = " ".join(f"--{axis.lower()} {bounds[0]} {bounds[1]}" for axis, bounds in xy.items())
+        lines.extend((f"U1_XY_LIMITS=({xy_args})", f"U1_LIMITS=({xy_args} --z {low} {high} --tool {tool})"))
+    offset = " ".join(f"{state.origin[axis]:.6f}" for axis in AXES)
+    lines.append(f"U1_OFFSET=(--offset {offset})")
+    return lines
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     motion = parser.add_mutually_exclusive_group(required=True)
@@ -98,6 +116,10 @@ def main():
     motion.add_argument("--position", action="store_true", help="вывести toolhead и gcode base без движения")
     parser.add_argument("--min-z", type=millimetres, help="нижняя граница в координатах G-code")
     parser.add_argument("--feed", type=millimetres, default=MAX_LIFT_FEED, help="подача по Z, мм/мин (30)")
+    parser.add_argument("--x", type=float, help="X верхнего левого угла из PLOT_AREA")
+    parser.add_argument("--y", type=float, help="Y верхнего левого угла из PLOT_AREA")
+    parser.add_argument("--area", type=float, nargs=2, metavar=("WIDTH", "LENGTH"), help="размеры поля из PLOT_AREA")
+    parser.add_argument("--z-max", type=float, default=DEFAULT_Z_MAX, help="верхняя машинная граница Z для U1_LIMITS (30)")
     parser.add_argument("--url", default=os.getenv("U1_URL"), help="адрес Moonraker")
     parser.add_argument("--tool", type=int, choices=range(1, 5), default=4, help="номер головки (4)")
     parser.add_argument("--run", action="store_true", help="после проверки выполнить движение")
@@ -108,6 +130,13 @@ def main():
         parser.error("подача должна быть больше нуля и не выше 30 мм/мин")
     if args.position and args.run:
         parser.error("--position выполняется без --run")
+    area = None
+    if any(value is not None for value in (args.x, args.y, args.area)):
+        if args.x is None or args.y is None or args.area is None:
+            parser.error("для границ письма нужны --x, --y и --area из PLOT_AREA")
+        if not all(math.isfinite(value) for value in (args.x, args.y, *args.area, args.z_max)) or min(args.area) <= 0:
+            parser.error("координаты и --z-max должны быть конечными, размеры поля положительными")
+        area = writing_limits(args.x, args.y, *args.area)
 
     try:
         url = printer_url(args.url)
@@ -115,6 +144,7 @@ def main():
             state = wait_for_state(url, args.tool)
             if args.position:
                 print_position(state)
+                print(*plot_settings(state, area, state.current["Z"], args.z_max, args.tool), sep="\n")
                 return 0
 
             if args.set_z is not None:
@@ -125,6 +155,8 @@ def main():
                 script = lift_script(state, target, args.feed, args.min_z)
 
             current_z = gcode_z(state)
+            if area is not None:
+                plot_settings(state, area, target + state.origin["Z"], args.z_max, args.tool)
             print(f"Z{current_z:.3f} → Z{target:.3f}", flush=True)
             if not args.run:
                 print("Предварительная проверка завершена. Для движения добавь --run.")
@@ -139,6 +171,7 @@ def main():
             print_position(state)
             if not math.isclose(gcode_z(state), target, rel_tol=0, abs_tol=0.001):
                 raise ValueError(f"U1 сообщил Z{gcode_z(state):.3f} вместо цели Z{target:.3f}")
+            print(*plot_settings(state, area, state.current["Z"], args.z_max, args.tool), sep="\n")
     except (*REQUEST_ERRORS, KeyboardInterrupt) as error:
         print(f"Операция Z: {str(error) or 'прервано пользователем'}", file=sys.stderr)
         return 1

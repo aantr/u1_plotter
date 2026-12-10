@@ -80,6 +80,21 @@ def check_point(point, limits, where):
             raise ValueError(f"{where}: {axis}{value:.6f} вне [{low:g}, {high:g}] мм")
 
 
+def machine_xy_limits(area, origin, limits):
+    machine = {axis: tuple(edge + origin[axis] for edge in area[axis]) for axis in "XY"}
+    for side in (0, 1):
+        check_point({axis: machine[axis][side] for axis in "XY"}, limits, "граница области письма")
+
+    # Round outward to absorb decimal formatting and position-reporting noise.
+    return {
+        axis: (
+            max(limits[axis][0], math.floor((low - 1e-8) * 1e6) / 1e6),
+            min(limits[axis][1], math.ceil((high + 1e-8) * 1e6) / 1e6),
+        )
+        for axis, (low, high) in machine.items()
+    }
+
+
 def check_moves(moves, limits, origin, speed_factor, xy_feed, z_feed):
     for move in moves:
         where = f"строка {move.line}"
